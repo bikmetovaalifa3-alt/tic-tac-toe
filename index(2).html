@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101225">
+  <title>Крестики-нолики</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101225;
+      --panel: rgba(28, 32, 59, .78);
+      --line: rgba(255,255,255,.09);
+      --muted: #9da4c5;
+      --x: #77e4ff;
+      --o: #ff91c8;
+      --accent: #9b8cff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 24px; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      color: #f5f6ff;
+      background:
+        radial-gradient(ellipse at 15% 15%, rgba(119,228,255,.16), transparent 35%),
+        radial-gradient(ellipse at 85% 85%, rgba(255,145,200,.14), transparent 38%),
+        var(--bg);
+    }
+    .game {
+      width: min(100%, 440px); padding: clamp(22px, 5vw, 34px);
+      border: 1px solid var(--line); border-radius: 28px;
+      background: var(--panel); backdrop-filter: blur(18px);
+      box-shadow: 0 24px 80px rgba(0,0,0,.38);
+      text-align: center;
+    }
+    .eyebrow { color: var(--muted); font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 8px 0 5px; font-size: clamp(2rem, 8vw, 2.7rem); letter-spacing: -.05em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: .95rem; }
+    .status {
+      min-height: 54px; display: grid; place-items: center; margin: 25px 0 18px;
+      border: 1px solid var(--line); border-radius: 16px;
+      background: rgba(255,255,255,.035); font-weight: 650;
+    }
+    .status .x { color: var(--x); } .status .o { color: var(--o); }
+    .board {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      width: 100%; aspect-ratio: 1; margin: 0 auto;
+    }
+    .cell {
+      display: grid; place-items: center; min-width: 0; border: 1px solid var(--line);
+      border-radius: 18px; background: rgba(255,255,255,.055);
+      color: white; font: 800 clamp(2.6rem, 13vw, 4.3rem)/1 system-ui;
+      cursor: pointer; transition: background .18s, border-color .18s, transform .18s, box-shadow .18s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cell:enabled:hover { background: rgba(155,140,255,.16); border-color: rgba(155,140,255,.6); transform: translateY(-2px); }
+    .cell:focus-visible, .reset:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    .cell.x { color: var(--x); text-shadow: 0 0 24px rgba(119,228,255,.35); }
+    .cell.o { color: var(--o); text-shadow: 0 0 24px rgba(255,145,200,.35); }
+    .cell.winner { background: rgba(155,140,255,.22); border-color: var(--accent); animation: glow .8s ease-in-out infinite alternate; }
+    .cell:disabled { cursor: default; }
+    .score {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 22px 0;
+    }
+    .score-card { padding: 12px 6px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.035); }
+    .score-label { display: block; color: var(--muted); font-size: .78rem; }
+    .score-value { display: block; margin-top: 3px; font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .reset {
+      width: 100%; padding: 14px 18px; border: 0; border-radius: 15px;
+      color: #111329; background: linear-gradient(110deg, #a9a0ff, #8ee8ff);
+      font: 750 1rem system-ui; cursor: pointer; transition: transform .18s, filter .18s;
+    }
+    .reset:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .hint { margin: 16px 0 0; color: var(--muted); font-size: .78rem; }
+    @keyframes pop { from { opacity: 0; transform: scale(.45); } to { opacity: 1; transform: scale(1); } }
+    @keyframes glow { from { box-shadow: 0 0 0 rgba(155,140,255,0); } to { box-shadow: 0 0 22px rgba(155,140,255,.28); } }
+    .cell.fresh { animation: pop .2s cubic-bezier(.2,.8,.2,1); }
+    @media (max-width: 380px) { body { padding: 12px; } .game { padding: 18px; border-radius: 22px; } .board { gap: 7px; } .cell { border-radius: 13px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <div class="eyebrow">Мини-игра для двоих</div>
+    <h1>Крестики-нолики</h1>
+    <p class="subtitle">Три в ряд — и победа ваша</p>
+
+    <div class="status" id="status" role="status" aria-live="polite">Ход игрока <span class="x">X</span></div>
+
+    <section class="board" id="board" aria-label="Игровое поле 3 на 3">
+      <button class="cell" data-index="0" aria-label="Клетка 1"></button>
+      <button class="cell" data-index="1" aria-label="Клетка 2"></button>
+      <button class="cell" data-index="2" aria-label="Клетка 3"></button>
+      <button class="cell" data-index="3" aria-label="Клетка 4"></button>
+      <button class="cell" data-index="4" aria-label="Клетка 5"></button>
+      <button class="cell" data-index="5" aria-label="Клетка 6"></button>
+      <button class="cell" data-index="6" aria-label="Клетка 7"></button>
+      <button class="cell" data-index="7" aria-label="Клетка 8"></button>
+      <button class="cell" data-index="8" aria-label="Клетка 9"></button>
+    </section>
+
+    <section class="score" aria-label="Счёт">
+      <div class="score-card"><span class="score-label">Победы X</span><strong class="score-value" id="scoreX">0</strong></div>
+      <div class="score-card"><span class="score-label">Ничьи</span><strong class="score-value" id="scoreDraw">0</strong></div>
+      <div class="score-card"><span class="score-label">Победы O</span><strong class="score-value" id="scoreO">0</strong></div>
+    </section>
+
+    <button class="reset" id="reset">Новая игра</button>
+    <p class="hint">Играйте по очереди на одном устройстве</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const cells = [...document.querySelectorAll(".cell")];
+    const statusEl = document.getElementById("status");
+    const resetButton = document.getElementById("reset");
+    const scoreXEl = document.getElementById("scoreX");
+    const scoreOEl = document.getElementById("scoreO");
+    const scoreDrawEl = document.getElementById("scoreDraw");
+
+    const winningLines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    let board = Array(9).fill("");
+    let currentPlayer = "X";
+    let gameOver = false;
+    let scores = { X: 0, O: 0, draw: 0 };
+
+    function playerMarkup(player) {
+      return `<span class="${player.toLowerCase()}">${player}</span>`;
+    }
+
+    function getWinningLine() {
+      return winningLines.find(([a, b, c]) =>
+        board[a] && board[a] === board[b] && board[a] === board[c]
+      );
+    }
+
+    function updateScore() {
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+      scoreDrawEl.textContent = scores.draw;
+    }
+
+    function finishGame(winningLine) {
+      gameOver = true;
+      cells.forEach(cell => { cell.disabled = true; });
+
+      if (winningLine) {
+        winningLine.forEach(index => cells[index].classList.add("winner"));
+        scores[currentPlayer]++;
+        statusEl.innerHTML = `Победил игрок ${playerMarkup(currentPlayer)}! 🎉`;
+      } else {
+        scores.draw++;
+        statusEl.textContent = "Ничья! Отличная игра 🤝";
+      }
+      updateScore();
+    }
+
+    function handleMove(index) {
+      if (gameOver || board[index] !== "") return;
+
+      board[index] = currentPlayer;
+      const cell = cells[index];
+      cell.textContent = currentPlayer;
+      cell.classList.add(currentPlayer.toLowerCase(), "fresh");
+      cell.disabled = true;
+      cell.setAttribute("aria-label", `Клетка ${index + 1}: ${currentPlayer}`);
+
+      const winningLine = getWinningLine();
+      if (winningLine) {
+        finishGame(winningLine);
+      } else if (board.every(Boolean)) {
+        finishGame(null);
+      } else {
+        currentPlayer = currentPlayer === "X" ? "O" : "X";
+        statusEl.innerHTML = `Ход игрока ${playerMarkup(currentPlayer)}`;
+      }
+    }
+
+    function newGame() {
+      board = Array(9).fill("");
+      currentPlayer = "X";
+      gameOver = false;
+      cells.forEach((cell, index) => {
+        cell.textContent = "";
+        cell.disabled = false;
+        cell.className = "cell";
+        cell.setAttribute("aria-label", `Клетка ${index + 1}`);
+      });
+      statusEl.innerHTML = `Ход игрока ${playerMarkup(currentPlayer)}`;
+    }
+
+    cells.forEach(cell => {
+      cell.addEventListener("click", () => handleMove(Number(cell.dataset.index)));
+    });
+    resetButton.addEventListener("click", newGame);
+
+    updateScore();
+    newGame();
+  </script>
+</body>
+</html>
